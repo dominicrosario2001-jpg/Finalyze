@@ -127,7 +127,7 @@ export default async function handler(req: any, res: any) {
           responseMimeType: "application/json",
           responseSchema: RESPONSE_SCHEMA as any,
         },
-      });
+      }, { apiVersion: "v1" });
       
       const parts = [
         { text: "Analyze these financial documents and provide a consolidated report. Categorize items, detect recurring payments, and identify any issues." },
