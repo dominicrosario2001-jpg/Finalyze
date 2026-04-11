@@ -1,6 +1,6 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+const ai = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
 const SYSTEM_PROMPT = `You are a financial analysis assistant.
 Your task is to analyze one or more bills, invoices, or financial statements provided by the user.
@@ -46,26 +46,26 @@ IMPORTANT RULES:
 * Avoid assumptions unless clearly reasonable.`;
 
 const RESPONSE_SCHEMA = {
-  type: Type.OBJECT,
+  type: SchemaType.OBJECT,
   properties: {
     summary: {
-      type: Type.OBJECT,
+      type: SchemaType.OBJECT,
       properties: {
-        merchant: { type: Type.STRING },
-        date: { type: Type.STRING },
-        total_amount: { type: Type.STRING },
+        merchant: { type: SchemaType.STRING },
+        date: { type: SchemaType.STRING },
+        total_amount: { type: SchemaType.STRING },
       },
       required: ["merchant", "date", "total_amount"],
     },
     items: {
-      type: Type.ARRAY,
+      type: SchemaType.ARRAY,
       items: {
-        type: Type.OBJECT,
+        type: SchemaType.OBJECT,
         properties: {
-          name: { type: Type.STRING },
-          amount: { type: Type.STRING },
+          name: { type: SchemaType.STRING },
+          amount: { type: SchemaType.STRING },
           category: { 
-            type: Type.STRING,
+            type: SchemaType.STRING,
             enum: ["Food", "Shopping", "Health", "Utilities", "Travel", "Subscriptions", "Other"]
           },
         },
@@ -73,37 +73,37 @@ const RESPONSE_SCHEMA = {
       },
     },
     insights: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
     },
     issues: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
     },
     recurring_payments: {
-      type: Type.ARRAY,
+      type: SchemaType.ARRAY,
       items: {
-        type: Type.OBJECT,
+        type: SchemaType.OBJECT,
         properties: {
-          merchant: { type: Type.STRING },
-          estimated_frequency: { type: Type.STRING },
-          amount: { type: Type.STRING },
+          merchant: { type: SchemaType.STRING },
+          estimated_frequency: { type: SchemaType.STRING },
+          amount: { type: SchemaType.STRING },
         },
         required: ["merchant", "estimated_frequency", "amount"],
       },
     },
     monthly_trend: {
-      type: Type.ARRAY,
+      type: SchemaType.ARRAY,
       items: {
-        type: Type.OBJECT,
+        type: SchemaType.OBJECT,
         properties: {
-          month: { type: Type.STRING },
-          amount: { type: Type.NUMBER },
+          month: { type: SchemaType.STRING },
+          amount: { type: SchemaType.NUMBER },
         },
         required: ["month", "amount"],
       },
     },
-    simple_explanation: { type: Type.STRING },
+    simple_explanation: { type: SchemaType.STRING },
   },
   required: ["summary", "items", "insights", "issues", "recurring_payments", "monthly_trend", "simple_explanation"],
 };
@@ -120,32 +120,36 @@ export default async function handler(req: any, res: any) {
       return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
     }
 
-    const model = "gemini-1.5-pro";
-    
-    const parts = [
-      { text: "Analyze these financial documents and provide a consolidated report. Categorize items, detect recurring payments, and identify any issues." },
-      ...contents.map((content: any) => 
-        typeof content === "string" 
-          ? { text: content } 
-          : { inlineData: content }
-      )
-    ];
-
-    const response = await ai.models.generateContent({
-      model,
-      contents: [{ parts }],
-      config: {
+      const model = ai.getGenerativeModel({ 
+        model: "gemini-1.5-flash",
         systemInstruction: SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        responseSchema: RESPONSE_SCHEMA,
-      },
-    });
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: RESPONSE_SCHEMA as any,
+        },
+      });
+      
+      const parts = [
+        { text: "Analyze these financial documents and provide a consolidated report. Categorize items, detect recurring payments, and identify any issues." },
+        ...contents.map((content: any) => 
+          typeof content === "string" 
+            ? { text: content } 
+            : { inlineData: content }
+        )
+      ];
 
-    if (!response.text) {
-      throw new Error("No response from AI");
-    }
+      const result = await model.generateContent({
+        contents: [{ role: "user", parts }],
+      });
 
-    res.status(200).json(JSON.parse(response.text));
+      const response = await result.response;
+      const text = response.text();
+
+      if (!text) {
+        throw new Error("No response from AI");
+      }
+
+      res.status(200).json(JSON.parse(text));
   } catch (error: any) {
     console.error("Analysis Error:", error);
     res.status(500).json({ error: error.message || "Failed to analyze bills" });

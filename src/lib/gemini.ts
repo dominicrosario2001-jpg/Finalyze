@@ -34,7 +34,8 @@ export async function analyzeBills(contents: (string | { data: string; mimeType:
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || "Failed to analyze bills");
+    const message = errorData.error || `Server error (${response.status})`;
+    throw new Error(message);
   }
 
   return response.json();

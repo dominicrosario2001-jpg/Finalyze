@@ -125,6 +125,19 @@ export default function App() {
       let contents: (string | { data: string; mimeType: string })[] = [];
 
       if (files.length > 0) {
+        // Calculate total size
+        const totalSize = files.reduce((acc, f) => acc + f.file.size, 0);
+        const MAX_SIZE = 4 * 1024 * 1024; // 4MB limit for Vercel
+
+        if (totalSize > MAX_SIZE) {
+          toast.error("Total file size is too large.", {
+            description: "Please upload smaller files or fewer documents. (Max 4MB total)",
+            duration: 6000
+          });
+          setIsAnalyzing(false);
+          return;
+        }
+
         contents = files
           .filter(f => f.preview && f.preview.includes(","))
           .map(f => ({
@@ -147,14 +160,28 @@ export default function App() {
       setActiveTab("dashboard");
     } catch (error: any) {
       console.error(error);
-      const errorMessage = error?.message || "";
+      const errorMessage = error?.message || "An unknown error occurred";
+      
       if (errorMessage.includes("no pages") || errorMessage.includes("password")) {
         toast.error("Analysis failed. This document might be password-protected or corrupted.", {
           description: "Please ensure the file is not encrypted and try again.",
           duration: 5000,
         });
+      } else if (errorMessage.includes("413") || errorMessage.includes("too large")) {
+        toast.error("Files are too large for processing.", {
+          description: "Try uploading one document at a time or reducing file size.",
+          duration: 5000,
+        });
+      } else if (errorMessage.includes("504") || errorMessage.includes("timeout")) {
+        toast.error("Analysis timed out.", {
+          description: "The document is too complex or the server is busy. Try a simpler document.",
+          duration: 5000,
+        });
       } else {
-        toast.error("Failed to analyze bills. Please try again.");
+        toast.error("Analysis Failed", {
+          description: errorMessage,
+          duration: 5000,
+        });
       }
     } finally {
       setIsAnalyzing(false);
