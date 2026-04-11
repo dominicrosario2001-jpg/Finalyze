@@ -142,15 +142,26 @@ async function startServer() {
 
       const model = ai.getGenerativeModel({ 
         model: "gemini-1.5-flash",
-        systemInstruction: SYSTEM_PROMPT,
         generationConfig: {
           responseMimeType: "application/json",
-          responseSchema: RESPONSE_SCHEMA as any,
         },
-      }, { apiVersion: "v1" });
+      }, { apiVersion: "v1beta" });
       
       const parts = [
-        { text: "Analyze these financial documents and provide a consolidated report. Categorize items, detect recurring payments, and identify any issues." },
+        { text: SYSTEM_PROMPT },
+        { text: `Analyze these financial documents and provide a consolidated report. 
+        Categorize items, detect recurring payments, and identify any issues.
+        
+        IMPORTANT: Your response MUST be a valid JSON object matching this structure:
+        {
+          "summary": { "merchant": "string", "date": "string", "total_amount": "string" },
+          "items": [{ "name": "string", "amount": "string", "category": "Food|Shopping|Health|Utilities|Travel|Subscriptions|Other" }],
+          "insights": ["string"],
+          "issues": ["string"],
+          "recurring_payments": [{ "merchant": "string", "estimated_frequency": "string", "amount": "string" }],
+          "monthly_trend": [{ "month": "string", "amount": number }],
+          "simple_explanation": "string"
+        }` },
         ...contents.map((content: any) => 
           typeof content === "string" 
             ? { text: content } 
