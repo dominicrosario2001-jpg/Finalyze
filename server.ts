@@ -125,6 +125,13 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
 
   // API routes
+  app.get("/api/health", (req, res) => {
+    res.json({ 
+      status: "ok", 
+      hasApiKey: !!process.env.GEMINI_API_KEY 
+    });
+  });
+
   app.post("/api/analyze", async (req, res) => {
     try {
       const { contents } = req.body;
@@ -133,7 +140,7 @@ async function startServer() {
         return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
       }
 
-      const model = "gemini-3.1-pro-preview";
+      const model = "gemini-1.5-pro";
       
       const parts = [
         { text: "Analyze these financial documents and provide a consolidated report. Categorize items, detect recurring payments, and identify any issues." },
